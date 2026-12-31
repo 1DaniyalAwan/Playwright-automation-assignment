@@ -2,6 +2,8 @@
 
 Automated end-to-end UI testing suite for **Daraz.pk** built with Playwright and the Page Object Model (POM).
 
+The test searches for electronics, selects a brand, applies the 500–5000 PKR price range, verifies displayed prices and product count, opens a product, and checks for a Free Shipping indicator when available.
+
 ## Project Structure
 
 - `pages/HomePage.js` - Homepage navigation and search actions

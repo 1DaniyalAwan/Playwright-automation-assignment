@@ -13,12 +13,7 @@ class ProductPage {
   }
 
   async isFreeShippingVisible() {
-    try {
-      await this.freeShippingBadge.waitFor({ state: 'visible', timeout: 5000 });
-      return true;
-    } catch {
-      return false;
-    }
+    return this.freeShippingBadge.isVisible();
   }
 }
 

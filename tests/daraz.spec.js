@@ -11,15 +11,22 @@ test.describe('Daraz.pk E-Commerce Automation Suite', () => {
 
     await homePage.goto();
     await expect(page).toHaveURL(/daraz\.pk/i);
+    await expect(homePage.searchInput).toBeVisible();
 
     await homePage.searchFor('electronics');
     await expect(page).toHaveURL(/electronics/i);
     await searchResultsPage.waitForResults();
 
-    await searchResultsPage.applyFirstAvailableBrandFilter();
+    const brandCheckbox = await searchResultsPage.applyFirstAvailableBrandFilter();
+    await expect(brandCheckbox).toBeChecked();
     await expect(searchResultsPage.productCards.first()).toBeVisible();
 
     await searchResultsPage.applyPriceFilter(500, 5000);
+    await expect(page).toHaveURL(/price=500-5000/);
+    await expect.poll(async () => {
+      const prices = await searchResultsPage.getProductPrices();
+      return prices.length > 0 && prices.every(price => price >= 500 && price <= 5000);
+    }, { timeout: 20000 }).toBe(true);
 
     const productCount = await searchResultsPage.getProductCount();
     console.log(`Total products found: ${productCount}`);
@@ -31,5 +38,8 @@ test.describe('Daraz.pk E-Commerce Automation Suite', () => {
 
     const hasFreeShipping = await productPage.isFreeShippingVisible();
     console.log(`Free Shipping Available: ${hasFreeShipping}`);
+    if (hasFreeShipping) {
+      await expect(productPage.freeShippingBadge).toBeVisible();
+    }
   });
 });

@@ -4,9 +4,7 @@ class SearchResultsPage {
    */
   constructor(page) {
     this.page = page;
-    this.productCards = page.locator(
-      '[data-qa-locator="product-item"], [data-qa-locator="general-products"], .Box--ujueT'
-    ).filter({ visible: true });
+    this.productCards = page.locator('[data-qa-locator="product-item"]');
   }
 
   async waitForResults() {
@@ -17,18 +15,18 @@ class SearchResultsPage {
     const brandHeading = this.page.getByText('Brand', { exact: true }).first();
     await brandHeading.waitFor({ state: 'visible', timeout: 10000 });
 
-    const brandSection = brandHeading.locator(
-      'xpath=ancestor::div[contains(@class, "filter") or contains(@class, "Filter")][1]'
-    );
-    const checkbox = brandSection.locator('input[type="checkbox"]').first();
-
-    if (await checkbox.count()) {
-      await checkbox.check({ force: true });
-    } else {
-      await brandHeading.locator('xpath=following::input[@type="checkbox"][1]').click({ force: true });
+    const checkbox = brandHeading.locator('xpath=following::input[@type="checkbox"][1]');
+    const brandHref = await checkbox.evaluate(element => element.closest('a')?.href);
+    if (!brandHref) {
+      throw new Error('The first brand filter does not have a navigation link.');
     }
-
+    const brandPath = new URL(brandHref, this.page.url()).pathname;
+    await Promise.all([
+      this.page.waitForURL(url => url.pathname === brandPath, { timeout: 20000 }),
+      checkbox.check({ force: true }),
+    ]);
     await this.page.waitForLoadState('domcontentloaded');
+    return checkbox;
   }
 
   async applyPriceFilter(min, max) {
@@ -38,13 +36,25 @@ class SearchResultsPage {
     await minPriceInput.waitFor({ state: 'visible', timeout: 10000 });
     await minPriceInput.fill(String(min));
     await maxPriceInput.fill(String(max));
-    await maxPriceInput.press('Enter');
-    await this.page.waitForLoadState('domcontentloaded');
+    await Promise.all([
+      this.page.waitForURL(
+        url => url.searchParams.get('price') === `${min}-${max}`,
+        { timeout: 20000 }
+      ),
+      maxPriceInput.locator('xpath=following-sibling::button').click(),
+    ]);
   }
 
   async getProductCount() {
     await this.waitForResults();
     return this.productCards.count();
+  }
+
+  async getProductPrices() {
+    return this.productCards.evaluateAll(cards => cards.flatMap(card => {
+      const match = card.innerText.match(/Rs\.?\s*([\d,]+)/);
+      return match ? [Number(match[1].replace(/,/g, ''))] : [];
+    }));
   }
 
   async openFirstProduct() {
